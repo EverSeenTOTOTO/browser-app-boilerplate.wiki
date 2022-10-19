@@ -26,7 +26,7 @@
 
     2. 第二阶段，纯前端的优化
 
-        顾名思义，在这个阶段进行的优化都是只靠前端自身就能够完成的，耳熟能详的名词有懒加载、组件瘦身（按需加载）、图片压缩等等。这一时期主要考验的是前端人对web渲染机制和各种工程化工具的了解，以及一些具体到业务层面的技术细节，例如`v-if`和`v-show`、`visibility: hidden`和`display: none`、 `<KeepAlive />`、`React.memo`等。我提及一些名词，从事过相关需求的同学大约都能够会心一笑：`webpack-bundle-analyzer`、`svg-sprite-loader`、`image-minimizer-webpack-plugin`、`babel-plugin-import`、`GPU accelerate`、`prerender`……。
+        顾名思义，在这个阶段进行的优化都是只靠前端自身就能够完成的，耳熟能详的名词有懒加载、组件瘦身（按需加载）、图片压缩等等。这一时期主要考验的是前端人对web渲染机制和各种工程化工具的了解，以及一些具体到业务层面的技术细节，例如`v-if`和`v-show`、`visibility: hidden`和`display: none`、 `<KeepAlive />`、`React.memo`等。我提及一些名词，从事过相关需求的同学大约都能够会心一笑：`webpack-bundle-analyzer`、`svg-sprite-loader`、`image-minimizer-webpack-plugin`、`babel-plugin-import`、`GPU accelerate`、`prerender`、`dynamic polyfill`……。
 
     3. 第三阶段，原生支持的优化
 
@@ -287,6 +287,11 @@ export const render = (req, res) => {
     const Hello = observer(() => {
       const home = useStore('home');
 
+      // Suspense allows you throw promises from your React components when
+      // it needs something that is not ready yet (fetching data, lazily importing components, etc).
+      // These promises are caught at the “Suspense boundary” — whenever a promise
+      // is thrown from rendering a Suspense sub-tree, React pauses rendering
+      // that sub-tree until the promise is resolved, and then tries again.
       if (!home.name) throw home.fetchName(); // simulate context.read() in react official demo
 
       return <div>hello {home.name}</div>;
@@ -336,7 +341,7 @@ export const render = (req, res) => {
 
 ### 增量收集与注入
 
-有什么问题吗？仔细想一想，我们的应用现在是渐进式渲染的，而且即使是懒加载的组件，渲染结果也会写入同一个流中。故全流程中需要被收集的style和state是动态变化的，不再像以前那样整体渲染好之后一次性收集并注入流就可以的了，因此现在每次增量渲染之间都需要收集样式的差异并写入流中：
+还有什么问题吗？仔细想一想，我们的应用现在是渐进式渲染的，而且即使是懒加载的组件，渲染结果也会写入同一个流中。故全流程中需要被收集的style和state是动态变化的，不再像以前那样整体渲染好之后一次性收集并注入流就可以的了，因此现在每次增量渲染之间都需要收集样式乃至状态的差异并写入流中：
 
 > 此处伪代码来自<https://github.com/reactwg/react-18/discussions/110>。
 
@@ -348,7 +353,7 @@ const createStream = (res: Response) => new Writable({
   if (rules) {
     // Write it before the HTML to ensure that the CSS is available and
     // blocks display before the HTML that shows it.
-    ctx.res.write('<style>' + rules + '</style>');
+    res.write('<style>' + rules + '</style>');
   }
 
     res.write(chunk, encoding, callback);
@@ -386,7 +391,7 @@ const createStream = (res: Response) => new Writable({
     );
     ```
 
-2. 和1的原因一致，由于无法修改HTML文档流的尾部，我们原本放置在文档尾部的`<script>`便有点不知道该放到哪里了，React似乎也考虑到了这个问题，于是他们在`renderToPipableStream`的选项中添加了一个`bootstapScripts`选项，然而这个选项对常常要使用工具构建并且带有版本hash（因为要考虑生产回滚和客户端缓存）的应用来说实在显得幼稚……看起来React团队的目标是“to make it so that you don't have to manually inject script tags into the stream and that React just does all of that out of the box.”
+2. 和1的原因一致，由于无法修改HTML文档流的尾部，我们原本放置在文档末尾的`<script>`便有点不知道该放到哪里了，React似乎也考虑到了这个问题，于是他们在`renderToPipableStream`的选项中添加了一个`bootstapScripts`属性，然而这个选项对常常要使用工具构建并且带有版本hash（因为要考虑生产回滚和客户端缓存）的应用来说实在显得幼稚……看起来React团队的目标是“to make it so that you don't have to manually inject script tags into the stream and that React just does all of that out of the box.”
 
 3. 以页面为单元进行数据预取的概念已经名存实亡了。现在的数据获取逻辑分散在各个渲染单元内部独立进行，我们之前的`prefetch`架构需要做出调整~直接废稿~，不过这倒不是坏事。
 
@@ -435,4 +440,4 @@ const createStream = (res: Response) => new Writable({
 
 2. 设计时考虑缓存，在预取数据不变的情况下可以绕过渲染，既能减轻服务端计算压力又能提高性能。
 
-3. 友情提示，在服务端代码前端有份的情况下，实现根据用户UA按需加载polyfill、推送特定assets之类的需求也方便很多。
+3. 在服务端代码前端有份的情况下，实现根据用户UA按需加载polyfill、推送特定assets之类的需求也方便很多。
