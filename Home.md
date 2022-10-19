@@ -295,7 +295,7 @@ export const render = (req, res) => {
     export default Hello;
     ```
 
-下面是我们打印出的依次写入到HTML流中的内容，`<!--$?-->`和`<!--/$-->`都是占位符的标记，用于表示一个“Suspense Boundary”的起始和终止，而其中的`<template`就是待替换的占位符。我们可以清晰地看出最开始只渲染了同步加载的应用主干，而`<Suspense>`里的组件还未就绪，渲染的是其`fallback`的内容。随后`<Hello />`组件就绪，于是React又向流中写入了待替换为的`<Hello />`组件渲染结果以及替换代码：
+下面是我们打印出的依次写入到HTML流中的内容，`<!--$?-->`和`<!--/$-->`都是占位符的标记，用于表示一个“Suspense Boundary”的起始和终止，而其中的`<template>`就是待替换的占位符。我们可以清晰地看出最开始只渲染了同步加载的应用主干，而`<Suspense>`里的组件还未就绪，渲染的是其`fallback`的内容。随后`<Hello />`组件就绪，于是React又向流中写入了待替换为的`<Hello />`组件渲染结果以及替换代码：
 
 ```html 
 <div>
@@ -358,7 +358,7 @@ const createStream = (res: Response) => new Writable({
 
 实际上，新的`renderToPipableStream`API带来的问题远不止如此，一直打开的HTML流改变了我们习以为常的关键渲染路径。这里列举有当前遇到的几个问题：
 
-1. 由于现在整个流的生命周期是不确定的，只有React知道和控制什么时候流会终止，我们希望像以前那样在HTML文档流结束之前嵌入一些内容就很困难了。甚至在官方的[Library Upgrade Guide](https://github.com/reactwg/react-18/discussions/114)中也只有修改HTML首部的教程。对vite这样的构建工具来说就更不友好了。在模板项目中，我选择的是提前写入文档尾部内容，因此整个流的内容大致是`<html><head><body><sync ssr content></body></head><async ssr content>`，目前还没有找到更好的解决方案；
+1. 由于现在整个流的生命周期是不确定的，只有React知道和控制什么时候流会终止，我们希望像以前那样在HTML文档流结束之前嵌入一些内容就很困难了。甚至在官方的[Library Upgrade Guide](https://github.com/reactwg/react-18/discussions/114)中也只有修改HTML首部的教程。对vite这样的构建工具来说就更不友好了。在模板项目中，我选择的是提前写入文档尾部内容，因此整个流的内容大致是`<html><head><body><sync ssr content></body></html><async ssr content>`，目前还没有找到更好的解决方案；
 
     ```js 
     const stream = ReactDOMServer.renderToPipeableStream(
@@ -370,7 +370,7 @@ const createStream = (res: Response) => new Writable({
 
             wrappedRes.write(headPart.trim());
             stream.pipe(wrappedRes);
-            // FIXME: <html><head><body><sync ssr content></body></head><async ssr content>
+            // FIXME: <html><head><body><sync ssr content></body></html><async ssr content>
             wrappedRes.write(tailPart.trim());
           },
           onShellError(error) {
@@ -386,17 +386,17 @@ const createStream = (res: Response) => new Writable({
     );
     ```
 
-2. 和1的原因一致，由于无法修改HTML文档流的尾部，我们原本放置在文档尾部的`<script>`便有点不知道该放到哪里了，React似乎也考虑到了这个问题，于是他们在`renderToPipableStream`的选项中添加了一个`bootstapScripts`选项，然而这个选项对常常要使用工具构建并且带有版本hash的应用来说实在显得幼稚……
+2. 和1的原因一致，由于无法修改HTML文档流的尾部，我们原本放置在文档尾部的`<script>`便有点不知道该放到哪里了，React似乎也考虑到了这个问题，于是他们在`renderToPipableStream`的选项中添加了一个`bootstapScripts`选项，然而这个选项对常常要使用工具构建并且带有版本hash（因为要考虑生产回滚和客户端缓存）的应用来说实在显得幼稚……看起来React团队的目标是“to make it so that you don't have to manually inject script tags into the stream and that React just does all of that out of the box.”
 
-3. 以页面为单元进行数据预取的概念已经名存实亡了。现在的数据获取逻辑分散在各个渲染单元内部独立进行，我们之前的`prefetch`架构需要做出调整，不过这倒不是坏事。
+3. 以页面为单元进行数据预取的概念已经名存实亡了。现在的数据获取逻辑分散在各个渲染单元内部独立进行，我们之前的`prefetch`架构需要做出调整~直接废稿~，不过这倒不是坏事。
 
-4. 问题1的Library Upgrade Guide中还有一些关于`defer`和`async`的内容，这里不做赘述了。
+4. 问题1的Library Upgrade Guide中还有一些关于`defer`、`async`和`preload`的内容，这里不做赘述了。
 
 ### Server Component
 
 一个同样利用了流模式、现在还处在alpha阶段但值得期待的渲染机制，因为我还没有入坑，只能贴两个链接了。React团队值得钦佩的地方就在于他们总能提出一些让你一拍大腿就应该这样办的东西，以前的hooks是这样，现在的Server Component也是这样：
 
-+ <https://github.com/josephsavona/rfcs/blob/server-components/text/0000-server-components.md#zero-bundle-size-components>
++ <https://github.com/josephsavona/rfcs/blob/server-components/text/0000-server-components.md>
 + <https://www.plasmic.app/blog/how-react-server-components-work>
 
 ## 踩过的坑
