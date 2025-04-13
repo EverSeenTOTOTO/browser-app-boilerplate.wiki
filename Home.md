@@ -186,8 +186,6 @@ app.mount(document.getElementById('root'));
 
 ### 开发调试与HMR
 
-> 2025 Edit: 实践证明，下面所述的这种开发模式下，存在两个服务器一个用于部署静态资源（客户端代码）另一个才是真正服务端API的设计并不好，主要原因是不方便在两个服务器之间同步会话状态，比如cookie数据。不过，从下面这种设计改造成Vite官方所提倡的ssr功能整个作为服务器中间件的架构也并不复杂，你可以参考我的这个[项目](https://github.com/EverSeenTOTOTO/langvis/blob/main/src/server/middleware/ssr.ts)
-
 如果仅仅是生产构建还好，要实现开发调试阶段的HMR（热更新）尤其是服务端同构应用的HMR就没有那么简单了。主要面临三个问题：1. 我们的应用分为了三个需独立构建的入口，分别使用工具构建的话，在开发阶段它们都放置在不同的memfs中，没法相互访问；2. 开发服务器自成一体，和我们的服务器的角色重合了，那么，究竟应该使用哪个服务器才好呢？3. 如果使用构建工具提供的服务器，并且还想要在开发阶段也能预览SSR效果，就不能让开发服务器发送客户端构建产生的HTML而要走我们的SSR中间件，这需要深入开发服务器的肌理。
 
 问题的实质是开发调试模式的选型，这里有两种可行的方案，各有优劣：
@@ -221,6 +219,7 @@ app.mount(document.getElementById('root'));
         }
     }
     ```
+> 2025 Edit: 实践证明，方案2所述的设计并不好，主要原因是不方便在两个服务器之间同步会话状态，比如cookie数据。不过，得益于Vite的演进，现在从2这种设计改造成1的架构也并不复杂，你可以参考我的这个[项目](https://github.com/EverSeenTOTOTO/langvis/blob/main/src/server/middleware/ssr.ts)。
 
 ## React18带来的变化
 
